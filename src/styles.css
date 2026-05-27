@@ -1,0 +1,8 @@
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+body{font-family:system-ui,-apple-system,sans-serif;color:#333;background:#fafafa;line-height:1.6}
+code{font-family:ui-monospace,SFMono-Regular,monospace;font-size:.9em;background:#f0f0f0;padding:1px 5px;border-radius:3px}
+button{font-size:14px;padding:6px 16px;border:1px solid #ccc;border-radius:6px;background:#fff;cursor:pointer}
+button:hover{background:#f0f0f0}
+button:disabled{opacity:.5;cursor:not-allowed}
+h2{font-size:18px;margin-bottom:8px}
+h3{font-size:15px;margin-bottom:4px}
