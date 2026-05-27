@@ -1,5 +1,4 @@
-import { createSuspenseBoundary, type SuspenseBoundary } from './02-suspense-boundary';
-import { createThenable, use, type Thenable } from './01-use-from-scratch';
+import type { Thenable } from './01-use-from-scratch';
 
 export interface TabConfig {
   id: string;
@@ -27,10 +26,14 @@ export function createNestedSuspenseSystem(): NestedSuspenseSystem {
   let lastVisibleContent: string | null = null;
   let lastError: unknown = null;
   let isLoading = false;
+  let generation = 0;
+  let pendingThenable: Thenable<unknown> | null = null;
 
   return {
     render(config: RenderConfig): string {
       const { activeTab, renderTabContent } = config;
+      const currentGen = ++generation;
+      pendingThenable = null;
 
       try {
         const content = renderTabContent(activeTab);
@@ -45,10 +48,23 @@ export function createNestedSuspenseSystem(): NestedSuspenseSystem {
           'then' in (thrown as Record<string, unknown>);
 
         if (isThenable) {
+          const thenable = thrown as Thenable<unknown>;
+          pendingThenable = thenable;
           isLoading = true;
-          (thrown as Thenable<unknown>).then(
-            () => { isLoading = false; },
-            (err) => { lastError = err; isLoading = false; },
+          thenable.then(
+            () => {
+              if (generation !== currentGen) return;
+              if (pendingThenable !== thenable) return;
+              isLoading = false;
+              pendingThenable = null;
+            },
+            (err) => {
+              if (generation !== currentGen) return;
+              if (pendingThenable !== thenable) return;
+              lastError = err;
+              isLoading = false;
+              pendingThenable = null;
+            },
           );
           throw thrown;
         }

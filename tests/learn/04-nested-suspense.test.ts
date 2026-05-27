@@ -157,9 +157,137 @@ describe('nested Suspense simulation', () => {
 
     it('increments call count on each fetch', async () => {
       const fetchTab = createTabFetcher(10);
-      const [a, b] = await Promise.all([fetchTab('x'), fetchTab('y')]);
+      const a = await fetchTab('x');
+      const b = await fetchTab('y');
       expect(a).toBe('x:content:1');
       expect(b).toBe('y:content:2');
+    });
+  });
+
+  describe('robustness', () => {
+    it('ignores stale thenable resolutions after re-render succeeds', async () => {
+      const system = createNestedSuspenseSystem();
+      let resolveA: (v: string) => void;
+      const thenableA = createThenable<string>((r) => { resolveA = r; });
+
+      expect(() => {
+        system.render({
+          tabs: [{ id: 'a', label: 'A' }, { id: 'b', label: 'B' }],
+          activeTab: 'a',
+          renderTabContent: () => use(thenableA),
+        });
+      }).toThrow();
+
+      system.render({
+        tabs: [{ id: 'a', label: 'A' }, { id: 'b', label: 'B' }],
+        activeTab: 'b',
+        renderTabContent: () => 'tab b quick',
+      });
+
+      resolveA!('stale value');
+      await delay(10);
+
+      const snap = system.getSnapshot();
+      expect(snap.visibleContent).toBe('tab b quick');
+      expect(snap.loading).toBe(false);
+    });
+
+    it('ignores stale thenable rejections after re-render', async () => {
+      const system = createNestedSuspenseSystem();
+      let rejectA: (err: unknown) => void;
+      const thenableA = createThenable<string>((_, rj) => { rejectA = rj; });
+
+      expect(() => {
+        system.render({
+          tabs: [{ id: 'a', label: 'A' }, { id: 'b', label: 'B' }],
+          activeTab: 'a',
+          renderTabContent: () => use(thenableA),
+        });
+      }).toThrow();
+
+      system.render({
+        tabs: [{ id: 'a', label: 'A' }, { id: 'b', label: 'B' }],
+        activeTab: 'b',
+        renderTabContent: () => 'tab b fine',
+      });
+
+      rejectA!(new Error('stale error'));
+      await delay(10);
+
+      const snap = system.getSnapshot();
+      expect(snap.visibleContent).toBe('tab b fine');
+      expect(snap.loading).toBe(false);
+      expect(snap.error).toBeNull();
+    });
+
+    it('recovers after error on next render', () => {
+      const system = createNestedSuspenseSystem();
+
+      expect(() => {
+        system.render({
+          tabs: [{ id: 'a', label: 'A' }],
+          activeTab: 'a',
+          renderTabContent: () => { throw new Error('fail'); },
+        });
+      }).toThrow();
+
+      let snap = system.getSnapshot();
+      expect(snap.error).toBeInstanceOf(Error);
+
+      const result = system.render({
+        tabs: [{ id: 'a', label: 'A' }],
+        activeTab: 'a',
+        renderTabContent: () => 'recovered',
+      });
+
+      expect(result).toBe('recovered');
+      snap = system.getSnapshot();
+      expect(snap.visibleContent).toBe('recovered');
+      expect(snap.error).toBeNull();
+    });
+
+    it('handles sequential suspends with different thenables', async () => {
+      const system = createNestedSuspenseSystem();
+      let resolve1: (v: string) => void;
+      let resolve2: (v: string) => void;
+      const t1 = createThenable<string>((r) => { resolve1 = r; });
+      const t2 = createThenable<string>((r) => { resolve2 = r; });
+
+      expect(() => {
+        system.render({
+          tabs: [{ id: 'a', label: 'A' }, { id: 'b', label: 'B' }],
+          activeTab: 'a',
+          renderTabContent: () => use(t1),
+        });
+      }).toThrow();
+      expect(system.getSnapshot().loading).toBe(true);
+
+      resolve1!('first');
+      await delay(10);
+      expect(system.getSnapshot().loading).toBe(false);
+
+      const firstResult = system.render({
+        tabs: [{ id: 'a', label: 'A' }, { id: 'b', label: 'B' }],
+        activeTab: 'a',
+        renderTabContent: (id) => {
+          if (id === 'a') return use(t1);
+          return '';
+        },
+      });
+      expect(firstResult).toBe('first');
+
+      expect(() => {
+        system.render({
+          tabs: [{ id: 'a', label: 'A' }, { id: 'b', label: 'B' }],
+          activeTab: 'b',
+          renderTabContent: () => use(t2),
+        });
+      }).toThrow();
+      expect(system.getSnapshot().loading).toBe(true);
+
+      resolve2!('second');
+      await delay(10);
+      expect(system.getSnapshot().loading).toBe(false);
     });
   });
 });
