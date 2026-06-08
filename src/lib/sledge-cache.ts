@@ -1,3 +1,5 @@
+import { normalizeError, setThenableStatus } from './utils';
+
 const registry = new Map<string, CacheEntry<any>>();
 
 const listeners = new Map<string, Set<() => void>>();
@@ -9,12 +11,6 @@ interface CacheEntry<T> {
   promise: Promise<T>;
   value: T | undefined;
   reason: unknown;
-}
-
-function normalizeError(reason: unknown): Error {
-  if (reason instanceof Error) return reason;
-  if (typeof reason === 'string') return new Error(reason);
-  return new Error(`Unhandled Promise rejection: ${String(reason)}`);
 }
 
 function assertValidKey(key: string): void {
@@ -47,6 +43,10 @@ export function subscribeToKey(key: string, listener: () => void): () => void {
   };
 }
 
+function stampPromise<T>(promise: Promise<T>, status: CacheStatus, payload?: T | unknown): void {
+  setThenableStatus(promise, status, payload);
+}
+
 export function getThenable<T>(
   key: string,
   fetcher: () => Promise<T>
@@ -73,7 +73,7 @@ export function getThenable<T>(
     reason: undefined,
   };
 
-  (promise as unknown as Record<string, unknown>).status = 'pending';
+  stampPromise(promise, 'pending');
 
   registry.set(key, fresh);
 
@@ -81,16 +81,14 @@ export function getThenable<T>(
     (value: T) => {
       fresh.status = 'fulfilled';
       fresh.value = value;
-      (promise as unknown as Record<string, unknown>).status = 'fulfilled';
-      (promise as unknown as Record<string, unknown>).value = value;
+      stampPromise(promise, 'fulfilled', value);
       notifyKey(key);
     },
     (reason: unknown) => {
       const normalized = normalizeError(reason);
       fresh.status = 'rejected';
       fresh.reason = normalized;
-      (promise as unknown as Record<string, unknown>).status = 'rejected';
-      (promise as unknown as Record<string, unknown>).reason = normalized;
+      stampPromise(promise, 'rejected', normalized);
       notifyKey(key);
     }
   );
@@ -111,7 +109,7 @@ export function getResource<T>(
       return cached.value as T;
     }
     if (cached.status === 'rejected') {
-      throw cached.reason instanceof Error ? cached.reason : normalizeError(cached.reason);
+      throw cached.reason;
     }
     throw cached.promise;
   }
@@ -149,17 +147,14 @@ export function updateResource<T>(key: string, newData: T): void {
     existing.status = 'fulfilled';
     existing.reason = undefined;
 
-    (existing.promise as unknown as Record<string, unknown>).status = 'fulfilled';
-    (existing.promise as unknown as Record<string, unknown>).value = newData;
-    (existing.promise as unknown as Record<string, unknown>).reason = undefined;
+    stampPromise(existing.promise, 'fulfilled', newData);
 
     notifyKey(key);
     return;
   }
 
   const promise = Promise.resolve(newData);
-  (promise as unknown as Record<string, unknown>).status = 'fulfilled';
-  (promise as unknown as Record<string, unknown>).value = newData;
+  stampPromise(promise, 'fulfilled', newData);
 
   registry.set(key, {
     status: 'fulfilled',
