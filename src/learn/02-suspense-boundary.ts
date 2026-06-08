@@ -1,4 +1,5 @@
 import type { Thenable } from './01-use-from-scratch';
+import { isThenable } from '../lib/utils';
 
 export type BoundaryStatus = 'initial' | 'loading' | 'ready' | 'error';
 
@@ -59,11 +60,7 @@ export function createSuspenseBoundary(): SuspenseBoundary {
         boundaryStatus = 'ready';
         return result;
       } catch (thrown: unknown) {
-        if (
-          thrown !== null &&
-          typeof thrown === 'object' &&
-          'then' in (thrown as Record<string, unknown>)
-        ) {
+        if (isThenable(thrown)) {
           handleCaughtThenable(thrown as Thenable<unknown>);
           throw pendingThenable;
         }
@@ -96,16 +93,11 @@ export function renderWithSuspense<T>(
   onError?: (error: unknown) => void,
   maxRetries: number = 3,
 ): T | undefined {
-  for (let attempt = 0; attempt <= maxRetries; attempt++) {
+  for (let attempt = 0; attempt < maxRetries + 1; attempt++) {
     try {
       return boundary.render(renderFn);
     } catch (thrown: unknown) {
-      const isThenable =
-        thrown !== null &&
-        typeof thrown === 'object' &&
-        'then' in (thrown as Record<string, unknown>);
-
-      if (isThenable) {
+      if (isThenable(thrown)) {
         onFallback?.();
         throw thrown;
       }

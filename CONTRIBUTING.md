@@ -3,15 +3,17 @@
 ## Workflow
 
 1. Fork and clone
-2. `npm install`
-3. `npm run dev` to start the dev server
-4. `npm test` during development
+2. `pnpm install`
+3. `pnpm demo` to start the dev server
+4. `pnpm test` during development
 5. Push and open a PR
 
 ## Requirements
 
-- `npx tsc --noEmit --strict` must pass
-- `npx vitest run` must pass
+- `pnpm -r exec tsc --noEmit` must pass
+- `pnpm -r exec vitest run` must pass
+- `pnpm -r build` must pass
+- Code must be formatted with Prettier (format-on-save via `.vscode/settings.json`)
 - No new dependencies without discussion
 - No comments in code — architecture rationale lives in `ARCH.md`
 
@@ -21,6 +23,7 @@
 - `src/components/` — demo components
 - `src/examples/` — example pages
 - `tests/` — vitest suite
+- `packages/` — standalone distributable packages
 
 ## License
 

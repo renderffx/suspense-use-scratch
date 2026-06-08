@@ -1,3 +1,5 @@
+import { normalizeError, setThenableStatus } from '../lib/utils';
+
 export class AbortError extends Error {
   constructor(message: string = 'Operation aborted') {
     super(message);
@@ -31,12 +33,6 @@ function notifyKey(key: string): void {
   }
 }
 
-function normalizeError(reason: unknown): Error {
-  if (reason instanceof Error) return reason;
-  if (typeof reason === 'string') return new Error(reason);
-  return new Error(`Unhandled Promise rejection: ${String(reason)}`);
-}
-
 export function fetchWithAbort<T>(
   key: string,
   fetcher: (signal: AbortSignal) => Promise<T>,
@@ -57,9 +53,9 @@ export function fetchWithAbort<T>(
   }
 
   if (signal?.aborted) {
-    const abortedPromise = Promise.reject<T>(new AbortError('Already aborted'));
-    (abortedPromise as any).status = 'rejected';
-    (abortedPromise as any).reason = new AbortError('Already aborted');
+    const err = new AbortError('Already aborted');
+    const abortedPromise = Promise.reject<T>(err);
+    setThenableStatus(abortedPromise, 'rejected', err);
     abortedPromise.catch(() => {});
     return abortedPromise;
   }
@@ -80,7 +76,7 @@ export function fetchWithAbort<T>(
     signal,
   };
 
-  (promise as any).status = 'pending';
+  setThenableStatus(promise, 'pending');
 
   registry.set(key, entry);
 
@@ -103,8 +99,7 @@ export function fetchWithAbort<T>(
       if (registry.get(key) !== entry) return;
       entry.status = 'fulfilled';
       entry.value = value;
-      (promise as any).status = 'fulfilled';
-      (promise as any).value = value;
+      setThenableStatus(promise, 'fulfilled', value);
       notifyKey(key);
     },
     (reason: unknown) => {
@@ -119,8 +114,7 @@ export function fetchWithAbort<T>(
       const normalized = normalizeError(reason);
       entry.status = 'rejected';
       entry.reason = normalized;
-      (promise as any).status = 'rejected';
-      (promise as any).reason = normalized;
+      setThenableStatus(promise, 'rejected', normalized);
       notifyKey(key);
     },
   );
