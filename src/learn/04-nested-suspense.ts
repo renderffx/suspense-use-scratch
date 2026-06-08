@@ -1,4 +1,5 @@
 import type { Thenable } from './01-use-from-scratch';
+import { isThenable } from '../lib/utils';
 
 export interface TabConfig {
   id: string;
@@ -42,12 +43,7 @@ export function createNestedSuspenseSystem(): NestedSuspenseSystem {
         lastError = null;
         return content;
       } catch (thrown: unknown) {
-        const isThenable =
-          thrown !== null &&
-          typeof thrown === 'object' &&
-          'then' in (thrown as Record<string, unknown>);
-
-        if (isThenable) {
+        if (isThenable(thrown)) {
           const thenable = thrown as Thenable<unknown>;
           pendingThenable = thenable;
           isLoading = true;

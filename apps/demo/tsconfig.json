@@ -1,0 +1,15 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "outDir": "./dist",
+    "rootDir": "./src",
+    "jsx": "react-jsx"
+  },
+  "include": ["src"],
+  "references": [
+    { "path": "../../packages/use-from-scratch" },
+    { "path": "../../packages/suspense-core" },
+    { "path": "../../packages/sledge-cache" },
+    { "path": "../../packages/react-sledge" }
+  ]
+}

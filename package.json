@@ -1,81 +1,18 @@
 {
-  "name": "sledge",
-  "version": "0.2.0",
-  "type": "module",
-  "description": "Thenable cache registry for React 19 use() and Fiber Suspense",
-  "license": "MIT",
-  "author": "",
-  "repository": {
-    "type": "git",
-    "url": ""
-  },
-  "main": "./dist/index.cjs",
-  "module": "./dist/index.js",
-  "types": "./dist/index.d.ts",
-  "exports": {
-    ".": {
-      "types": "./dist/index.d.ts",
-      "import": "./dist/index.js",
-      "require": "./dist/index.cjs"
-    },
-    "./cache": {
-      "types": "./dist/lib/sledge-cache.d.ts",
-      "import": "./dist/lib/sledge-cache.js",
-      "require": "./dist/lib/sledge-cache.cjs"
-    },
-    "./hooks": {
-      "types": "./dist/lib/sledge-hooks.d.ts",
-      "import": "./dist/lib/sledge-hooks.js",
-      "require": "./dist/lib/sledge-hooks.cjs"
-    },
-    "./stream": {
-      "types": "./dist/lib/sledge-stream.d.ts",
-      "import": "./dist/lib/sledge-stream.js",
-      "require": "./dist/lib/sledge-stream.cjs"
-    }
-  },
-  "files": [
-    "dist",
-    "src",
-    "LICENSE",
-    "README.md",
-    "ARCH.md"
-  ],
-  "keywords": [
-    "react",
-    "suspense",
-    "use",
-    "fiber",
-    "cache",
-    "thenable",
-    "react19"
-  ],
-  "sideEffects": false,
+  "name": "sledge-monorepo",
+  "private": true,
   "scripts": {
-    "dev": "vite",
-    "build": "npm run build:lib && npm run build:app",
-    "build:app": "tsc --noEmit --strict && vite build",
-    "build:lib": "tsup",
-    "preview": "vite preview",
-    "test": "vitest run",
-    "test:watch": "vitest",
-    "typecheck": "tsc --noEmit --strict",
-    "prepublishOnly": "npm run build:lib"
+    "build": "pnpm -r build",
+    "test": "pnpm -r test",
+    "test:run": "pnpm -r exec vitest run",
+    "typecheck": "pnpm -r exec tsc --noEmit",
+    "clean": "pnpm -r exec rimraf dist node_modules",
+    "demo": "pnpm --filter @sledge/demo dev",
+    "lint": "pnpm -r exec tsc --noEmit --strict"
   },
-  "dependencies": {
-    "react": "^19.0.0",
-    "react-dom": "^19.0.0"
+  "engines": {
+    "node": ">=18",
+    "pnpm": ">=8"
   },
-  "devDependencies": {
-    "@types/react": "^19.0.0",
-    "@types/react-dom": "^19.0.0",
-    "@vitejs/plugin-react": "^4.3.4",
-    "tsup": "^8.5.1",
-    "typescript": "^5.6.3",
-    "vite": "^6.0.0",
-    "vitest": "^2.1.0"
-  },
-  "publishConfig": {
-    "access": "public"
-  }
+  "packageManager": "pnpm@10.24.0"
 }
